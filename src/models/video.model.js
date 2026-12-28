@@ -48,4 +48,13 @@ const videoSchema = new Schema(
 
 videoSchema.plugin(mongooseAggregatePaginate);
 
+// owners see all their videos, everyone else only published, non-private ones
+// $ne also matches older videos saved before the visibility field existed
+export const videosVisibleTo = (userId) => ({
+  $or: [
+    { owner: userId },
+    { isPublished: true, visibility: { $ne: "PRIVATE" } },
+  ],
+});
+
 export const Video = mongoose.model("Video", videoSchema);

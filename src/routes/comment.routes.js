@@ -6,7 +6,7 @@ import {
   getCommentById,
   getVideoComments,
   updateComment,
-} from "../controllers/comment.controller";
+} from "../controllers/comment.controller.js";
 
 const router = Router();
 

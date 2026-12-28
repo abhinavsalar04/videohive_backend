@@ -1,7 +1,8 @@
-import { APIError } from "../utils/APIError";
-import { APIResponse } from "../utils/APIResponse";
-import { asyncHandler } from "../utils/asyncHandler";
+import { APIError } from "../utils/APIError.js";
+import { APIResponse } from "../utils/APIResponse.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Playlist } from "../models/playlist.model.js";
+import { videosVisibleTo } from "../models/video.model.js";
 import mongoose from "mongoose";
 
 const createPlaylist = asyncHandler(async (req, res) => {
@@ -101,6 +102,7 @@ const getPlaylistById = asyncHandler(async (req, res) => {
         foreignField: "_id",
         as: "videos",
         pipeline: [
+          { $match: videosVisibleTo(req.user._id) },
           // {
           //   $lookup: {
           //     from: "users",
@@ -197,10 +199,13 @@ const addVideoInPlaylist = asyncHandler(async (req, res) => {
   //   { new: true }
   // );
 
-  const playlist = await Playlist.findById(playlistId);
+  const playlist = await Playlist.findOne({
+    _id: playlistId,
+    owner: req.user._id,
+  });
 
   if (!playlist) {
-    throw new APIError(400, "Invalid playlist Id");
+    throw new APIError(404, "Playlist not found!");
   }
 
   if (playlist?.videos?.includes(videoId)) {
@@ -238,18 +243,21 @@ const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
     throw new APIError(400, "Playlist Id or videoId is missing!");
   }
 
-  const playlist = await Playlist.findById(playlistId);
+  const playlist = await Playlist.findOne({
+    _id: playlistId,
+    owner: req.user._id,
+  });
 
   if (!playlist) {
-    throw new APIError(400, "Invalid playlist Id");
+    throw new APIError(404, "Playlist not found!");
   }
 
   if (!playlist?.videos?.includes(videoId)) {
     throw new APIError(400, "Video does not exists in the playlist!");
   }
 
-  const updatedPlaylist = await Playlist.findByIdAndUpdate(
-    playlistId,
+  const updatedPlaylist = await Playlist.findOneAndUpdate(
+    { _id: playlistId, owner: req.user._id },
     {
       $pull: { videos: videoId },
     },
@@ -276,8 +284,8 @@ const updatePlaylist = asyncHandler(async (req, res) => {
     throw new APIError(400, "Title or description is missing");
   }
 
-  const updatedPlaylist = await Playlist.findByIdAndUpdate(
-    playlistId,
+  const updatedPlaylist = await Playlist.findOneAndUpdate(
+    { _id: playlistId, owner: req.user._id },
     {
       $set: {
         title,
@@ -288,7 +296,7 @@ const updatePlaylist = asyncHandler(async (req, res) => {
   );
 
   if (!updatedPlaylist) {
-    throw new APIError(400, "Playlist does not found!");
+    throw new APIError(404, "Playlist not found!");
   }
 
   return res
@@ -305,10 +313,13 @@ const deletePlaylist = asyncHandler(async (req, res) => {
     throw new APIError(400, "Playlist Id is missing!");
   }
 
-  const updatedPlaylist = await Playlist.findByIdAndDelete(playlistId);
+  const updatedPlaylist = await Playlist.findOneAndDelete({
+    _id: playlistId,
+    owner: req.user._id,
+  });
 
   if (!updatedPlaylist) {
-    throw new APIError(400, "Playlist does not exists!");
+    throw new APIError(404, "Playlist not found!");
   }
 
   return res

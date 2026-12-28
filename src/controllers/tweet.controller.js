@@ -79,8 +79,8 @@ const updateTweet = asyncHandler(async (req, res) => {
     throw new APIError(401, "tweetId and content are required");
   }
 
-  const updatedTweet = await Tweet.findByIdAndUpdate(
-    tweetId,
+  const updatedTweet = await Tweet.findOneAndUpdate(
+    { _id: tweetId, owner: req.user._id },
     {
       content,
     },
@@ -88,7 +88,7 @@ const updateTweet = asyncHandler(async (req, res) => {
   );
 
   if (!updatedTweet) {
-    throw new APIError(500, "Invalid tweetId");
+    throw new APIError(404, "Tweet not found!");
   }
 
   return res
@@ -102,10 +102,13 @@ const deleteTweet = asyncHandler(async (req, res) => {
     throw new APIError(403, "Tweed Id is required!");
   }
 
-  const tweet = await Tweet.findByIdAndDelete(tweetId);
+  const tweet = await Tweet.findOneAndDelete({
+    _id: tweetId,
+    owner: req.user._id,
+  });
 
   if (!tweet) {
-    throw new APIError(400, "Invalid tweetId!");
+    throw new APIError(404, "Tweet not found!");
   }
 
   return res

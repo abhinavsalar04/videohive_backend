@@ -2,17 +2,13 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { APIError } from "../utils/APIError.js";
 import { User } from "../models/user.model.js";
 import {
+  getPublicIdFromUrl,
   removeFromCloudinary,
   uploadOnCloudinary,
 } from "../utils/cloudinary.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { COOKIE_OPTIONS } from "../constants.js";
 import jwt from "jsonwebtoken";
-
-function getPublicIdFromUrl(url) {
-  if (!url) return "";
-  return url?.split("/")?.pop()?.toString()?.split(".")?.[0];
-}
 
 /**
  *
@@ -213,7 +209,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
     const user = await User.findById(decodedToken?._id);
     if (!user) {
-      throw new APIError("Invalid access token");
+      throw new APIError(401, "Invalid access token");
     }
 
     if (incomingRefreshToken !== user?.refreshToken) {
@@ -225,8 +221,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
     return res
       .status(200)
-      .cookie("accessToken", newAccessToken)
-      .cookie("refreshToken", newRefreshToken)
+      .cookie("accessToken", newAccessToken, COOKIE_OPTIONS)
+      .cookie("refreshToken", newRefreshToken, COOKIE_OPTIONS)
       .json(
         new APIResponse(200, "Access token refreshed", {
           accessToken: newAccessToken,
@@ -360,8 +356,10 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     throw new APIError(500, "Error occured while uploading cover image");
   }
 
-  const oldCoverImagePublicId = getPublicIdFromUrl(user?.coverImage);
-  await removeFromCloudinary(oldCoverImagePublicId);
+  // cover image is optional, so there may be no old one to remove
+  if (user?.coverImage) {
+    await removeFromCloudinary(getPublicIdFromUrl(user.coverImage));
+  }
 
   const updatedUser = await User.findByIdAndUpdate(
     req?.user?._id,
@@ -371,7 +369,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
       },
     },
     { new: true }
-  ).select("-password, -refreshToken -avatarPublicId -coverImagePublicId");
+  ).select("-password -refreshToken -avatarPublicId -coverImagePublicId");
 
   return res.status(200).json(
     new APIResponse(200, "User cover image updated successfully!", {
@@ -419,7 +417,7 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
         },
         isSubscribed: {
           $cond: {
-            if: { $in: [req?.user?._id, "$subscribers"] },
+            if: { $in: [req?.user?._id, "$subscribers.subscriber"] },
             then: true,
             else: false,
           },

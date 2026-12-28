@@ -1,8 +1,8 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { APIError } from "../utils/APIError.js";
-import { APIResponse } from "../utils/APIResponse";
+import { APIResponse } from "../utils/APIResponse.js";
 import { Like } from "../models/like.model.js";
-import { Video } from "../models/video.model.js";
+import { Video, videosVisibleTo } from "../models/video.model.js";
 import { Tweet } from "../models/tweet.model.js";
 import {Comment} from "../models/comment.model.js"
 
@@ -14,17 +14,21 @@ const toggleVideoLike = asyncHandler(async (req, res) => {
     throw new APIError(400, "VideoId is missing!");
   }
 
-  const isVideoExists = await Video.findById(videoId);
-  if (!isVideoExists) {
-    throw new APIError(400, "Invalid videoId!");
-  }
-
   const matchedDocument = await Like.findOne({
     video: videoId,
     likedBy: owner,
   });
 
+  // checked only when adding, so a like can be removed after the video is hidden
   if (!matchedDocument) {
+    const isVideoExists = await Video.exists({
+      _id: videoId,
+      ...videosVisibleTo(owner),
+    });
+    if (!isVideoExists) {
+      throw new APIError(404, "Video not found!");
+    }
+
     const likeData = await Like.create({ video: videoId, likedBy: owner });
     if (!likeData) {
       throw new APIError(500, "Server error! Unable to like video!");
@@ -44,17 +48,21 @@ const toggleCommentLike = asyncHandler(async (req, res) => {
     throw new APIError(400, "CommentId is missing!");
   }
 
-  const isCommentExists = await Comment.findById(commentId);
-  if (!isCommentExists) {
-    throw new APIError(400, "Invalid commentId!");
-  }
-
   const matchedDocument = await Like.findOne({
     comment: commentId,
     likedBy: owner,
   });
 
+  // checked only when adding, so a like can be removed after the video is hidden
   if (!matchedDocument) {
+    const comment = await Comment.findById(commentId);
+    const isVideoVisible =
+      comment &&
+      (await Video.exists({ _id: comment.video, ...videosVisibleTo(owner) }));
+    if (!isVideoVisible) {
+      throw new APIError(404, "Comment not found!");
+    }
+
     const likeData = await Like.create({ comment: commentId, likedBy: owner });
     if (!likeData) {
       throw new APIError(500, "Server error! Unable to like comment!");

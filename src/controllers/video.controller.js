@@ -1,10 +1,16 @@
 import { APIError } from "../utils/APIError.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { Video } from "../models/video.model.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import { Video, videosVisibleTo } from "../models/video.model.js";
+import {
+  getPublicIdFromUrl,
+  removeFromCloudinary,
+  uploadOnCloudinary,
+} from "../utils/cloudinary.js";
 import mongoose from "mongoose";
+import fs from "fs";
 import { Like } from "../models/like.model.js";
+import { Comment } from "../models/comment.model.js";
 
 const getAllVideos = asyncHandler(async (req, res) => {
   const { page = 1, limit = 10, search, sortBy, sortType } = req.query;
@@ -17,6 +23,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
   const searchRegex = new RegExp(search, "i");
   const searchQuery = {
     owner: userId,
+    $and: [videosVisibleTo(req.user._id)],
   };
 
   if (search?.trim()) {
@@ -112,7 +119,10 @@ const getVideoById = asyncHandler(async (req, res) => {
     throw new APIError(400, "Video Id is required!");
   }
 
-  const video = await Video.findById(videoId).select("-owner");
+  const video = await Video.findOne({
+    _id: videoId,
+    ...videosVisibleTo(userId),
+  }).select("-owner");
   const videoWithCommentsAndLikes = await Video.aggregate([
     {
       $match: { _id: new mongoose.Types.ObjectId(videoId) }
@@ -141,7 +151,7 @@ const getVideoById = asyncHandler(async (req, res) => {
   };
 
   if (!video) {
-    throw new APIError(400, "Invalid videoId!");
+    throw new APIError(404, "Video not found!");
   }
 
   return res
@@ -164,6 +174,13 @@ const updateVideo = asyncHandler(async (req, res) => {
     throw new APIError(400, "Title or description is missing");
   }
 
+  // check before uploading so a non-owner's file never reaches cloudinary
+  const isOwner = await Video.exists({ _id: videoId, owner: _id });
+  if (!isOwner) {
+    if (thumbnailFileLocalPath) fs.unlinkSync(thumbnailFileLocalPath);
+    throw new APIError(404, "Video not found!");
+  }
+
   const thumbnailCloudinaryResponse = thumbnailFileLocalPath
     ? await uploadOnCloudinary(thumbnailFileLocalPath)
     : null;
@@ -172,22 +189,15 @@ const updateVideo = asyncHandler(async (req, res) => {
     throw new APIError(500, "Server error! Unable to upload thumbnail");
   }
 
-  const publishedVideo = await Video.findByIdAndUpdate(
-    videoId,
-    [
-      {
-        $set: {
-          title,
-          description,
-          thumbnail: { $ifNull: [thumbnailCloudinaryResponse?.url, "$age"] },
-        },
-      },
-    ],
+  const publishedVideo = await Video.findOneAndUpdate(
+    { _id: videoId, owner: _id },
+    // mongoose drops undefined keys, so the old thumbnail stays when none is sent
+    { title, description, thumbnail: thumbnailCloudinaryResponse?.url },
     { new: true }
   ).select("-owner");
 
   if (!publishedVideo) {
-    throw new APIError(500, "Server error! Unable to publish video");
+    throw new APIError(404, "Video not found!");
   }
 
   return res
@@ -204,11 +214,25 @@ const deleteVideo = asyncHandler(async (req, res) => {
     throw new APIError(400, "Video Id is required!");
   }
 
-  const video = await Video.findByIdAndDelete(videoId, { new: true });
+  const video = await Video.findOne({ _id: videoId, owner: req.user._id });
 
   if (!video) {
-    throw new APIError(400, "Invalid videoId!");
+    throw new APIError(404, "Video not found!");
   }
+
+  // the video goes last, so if any step fails the owner can retry the delete
+  await removeFromCloudinary(getPublicIdFromUrl(video.videoFile), "video");
+  // some older videos lost their thumbnail in a past update bug
+  if (video.thumbnail) {
+    await removeFromCloudinary(getPublicIdFromUrl(video.thumbnail));
+  }
+
+  const commentIds = await Comment.distinct("_id", { video: video._id });
+  await Like.deleteMany({
+    $or: [{ video: video._id }, { comment: { $in: commentIds } }],
+  });
+  await Comment.deleteMany({ video: video._id });
+  await video.deleteOne();
 
   return res
     .status(200)
@@ -222,12 +246,12 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
     throw new APIError(400, "Video Id is required!");
   }
 
-  const video = await Video.findByIdAndUpdate(videoId, [
+  const video = await Video.findOneAndUpdate({ _id: videoId, owner: req.user._id }, [
     { $set: { isPublished: { $not: ["$isPublished"] } } },
-  ]).select("-owner");
+  ], { new: true }).select("-owner");
 
   if (!video) {
-    throw new APIError(400, "Invalid videoId!");
+    throw new APIError(404, "Video not found!");
   }
 
   return res
@@ -248,12 +272,12 @@ const updateVideoVisiblity = asyncHandler(async (req, res) => {
     throw new APIError(400, "Video Id or visibility is required!");
   }
 
-  const video = await Video.findByIdAndUpdate(videoId, {
+  const video = await Video.findOneAndUpdate({ _id: videoId, owner: req.user._id }, {
     visibility
   }, { new: true }).select("-owner");
 
   if (!video) {
-    throw new APIError(400, "Invalid videoId!");
+    throw new APIError(404, "Video not found!");
   }
 
   return res
