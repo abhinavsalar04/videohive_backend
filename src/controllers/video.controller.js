@@ -182,15 +182,8 @@ const updateVideo = asyncHandler(async (req, res) => {
 
   const publishedVideo = await Video.findOneAndUpdate(
     { _id: videoId, owner: _id },
-    [
-      {
-        $set: {
-          title,
-          description,
-          thumbnail: { $ifNull: [thumbnailCloudinaryResponse?.url, "$age"] },
-        },
-      },
-    ],
+    // mongoose drops undefined keys, so the old thumbnail stays when none is sent
+    { title, description, thumbnail: thumbnailCloudinaryResponse?.url },
     { new: true }
   ).select("-owner");
 
@@ -235,7 +228,7 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
 
   const video = await Video.findOneAndUpdate({ _id: videoId, owner: req.user._id }, [
     { $set: { isPublished: { $not: ["$isPublished"] } } },
-  ]).select("-owner");
+  ], { new: true }).select("-owner");
 
   if (!video) {
     throw new APIError(404, "Video not found!");
