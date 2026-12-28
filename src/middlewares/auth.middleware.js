@@ -7,7 +7,7 @@ export const verifyJWT = asyncHandler(async (req, _, next) => {
   try {
     const accessToken =
       req.cookies?.accessToken ||
-      req.header?.["Authorization"]?.replace("Bearer ", "");
+      req.header("Authorization")?.replace("Bearer ", "");
 
     if (!accessToken) {
       throw new APIError(401, "Unauthorized access!");

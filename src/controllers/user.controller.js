@@ -371,7 +371,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
       },
     },
     { new: true }
-  ).select("-password, -refreshToken -avatarPublicId -coverImagePublicId");
+  ).select("-password -refreshToken -avatarPublicId -coverImagePublicId");
 
   return res.status(200).json(
     new APIResponse(200, "User cover image updated successfully!", {
