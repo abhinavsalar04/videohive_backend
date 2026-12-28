@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
-import { getAllVideosUploadedByChannel, getChannelStats } from "../controllers/dashboard.controller";
+import { getAllVideosUploadedByChannel, getChannelStats } from "../controllers/dashboard.controller.js";
 
 const router = Router()
 

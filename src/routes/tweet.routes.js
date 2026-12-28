@@ -6,7 +6,7 @@ import {
   getTweet,
   getUserTweets,
   updateTweet,
-} from "../controllers/tweet.controller";
+} from "../controllers/tweet.controller.js";
 
 const router = Router();
 
