@@ -219,7 +219,7 @@ Only the owner can update or delete a video, comment, playlist or tweet; anyone 
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/dashboard/channel-stats/:channelId` | Subscriber count of `:channelId`; video and like counts of the current user |
+| GET | `/dashboard/channel-stats` | Subscriber, video, view and like counts of the current user's channel |
 | GET | `/dashboard/channel-videos` | All videos of the current user |
 | GET | `/healthCheck` | Service status (**public**) |
 

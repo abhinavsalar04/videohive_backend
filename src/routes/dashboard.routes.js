@@ -6,7 +6,7 @@ const router = Router()
 
 router.use(verifyJWT)
 
-router.route("/channel-stats/:channelId").get(getChannelStats)
+router.route("/channel-stats").get(getChannelStats)
 router.route("/channel-videos").get(getAllVideosUploadedByChannel)
 
 export {router as dashboardRouter}

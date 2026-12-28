@@ -9,14 +9,13 @@ import { Comment } from "../models/comment.model.js";
 import { Tweet } from "../models/tweet.model.js";
 
 const getChannelStats = asyncHandler(async (req, res) => {
-  const { channelId } = req.params;
   const { _id: userId } = req?.user;
 
   // views, subscribers, likes,
   const subscribers = await Subscription.aggregate([
     {
       $match: {
-        channel: new mongoose.Types.ObjectId(channelId),
+        channel: new mongoose.Types.ObjectId(userId),
       },
     },
     // $size only works on arrays but $channel is not an array -> code will not work
