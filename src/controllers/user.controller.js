@@ -213,7 +213,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
     const user = await User.findById(decodedToken?._id);
     if (!user) {
-      throw new APIError("Invalid access token");
+      throw new APIError(401, "Invalid access token");
     }
 
     if (incomingRefreshToken !== user?.refreshToken) {

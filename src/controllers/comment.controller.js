@@ -73,7 +73,7 @@ const updateComment = asyncHandler(async (req, res) => {
 const deleteComment = asyncHandler(async (req, res) => {
   const { commentId } = req?.params;
   if (!commentId) {
-    throw new APIError("CommentId is missing!");
+    throw new APIError(400, "CommentId is missing!");
   }
 
   const response = await Comment.findByIdAndDelete(commentId);
