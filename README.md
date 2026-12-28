@@ -122,7 +122,7 @@ flowchart LR
 
 1. **Register:** the avatar and optional cover image go to Cloudinary, and a `pre("save")` hook hashes the password with bcrypt.
 2. **Login:** the server signs an access token and a refresh token, stores the refresh token on the user, and returns both in the body and as `httpOnly`, `secure` cookies.
-3. **Protected request:** `verifyJWT` verifies the `accessToken` cookie, loads the user and sets `req.user`.
+3. **Protected request:** `verifyJWT` verifies the access token from the `accessToken` cookie or an `Authorization: Bearer <token>` header, loads the user and sets `req.user`.
 4. **Refresh:** the `refreshToken` cookie must match the stored token. Both tokens are then replaced.
 5. **Logout:** the stored refresh token and both cookies are cleared.
 
@@ -135,7 +135,7 @@ flowchart LR
 
 ## API
 
-Base path: `/api/v1`. Every endpoint needs the `accessToken` cookie except those marked **public**.
+Base path: `/api/v1`. Every endpoint needs an access token (cookie or `Authorization: Bearer` header) except those marked **public**.
 
 ### Users: `/users`
 
@@ -159,7 +159,7 @@ Base path: `/api/v1`. Every endpoint needs the `accessToken` cookie except those
 | GET | `/list/:userId` | A user's videos | query: `page`, `limit`, `search`, `sortBy`, `sortType` (`asc` or `desc`) |
 | POST | `/publish` | Upload and publish | multipart: `title`, `description`, `videoFile`, `thumbnail` |
 | GET | `/:videoId` | Video with like count and `isLiked` | |
-| PATCH | `/:videoId` | Update details | multipart: `title`, `description`, `thumbnail` |
+| PATCH | `/:videoId` | Update details | multipart: `title`, `description`, `thumbnail` (optional) |
 | DELETE | `/:videoId` | Delete | |
 | PATCH | `/toggle-publish/:videoId` | Toggle `isPublished` | |
 | PATCH | `/visibility/:videoId` | Set visibility | `visibility`: `PUBLIC` or `PRIVATE` |
@@ -224,7 +224,4 @@ Base path: `/api/v1`. Every endpoint needs the `accessToken` cookie except those
 ## Known limitations
 
 - Malformed IDs in the URL usually return HTTP 500 instead of 400.
-- `Authorization: Bearer` headers are not accepted; use the cookie.
-- Updating a video without sending a new `thumbnail` removes the existing one.
-- `videosViews` is missing from the channel stats response.
 - There are no automated tests.
