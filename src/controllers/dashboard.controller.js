@@ -127,14 +127,11 @@ const getChannelStats = asyncHandler(async (req, res) => {
       $match: { owner: new mongoose.Types.ObjectId(userId) },
     },
     {
-      $addFields: {
-        views: {
-          $sum: { $cond: [{ $ifNull: ["$views", false] }, 1, 0] },
-        },
+      $group: {
+        _id: null,
+        count: { $sum: 1 },
+        views: { $sum: "$views" },
       },
-    },
-    {
-      $count: "count",
     },
   ]);
 

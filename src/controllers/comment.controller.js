@@ -86,10 +86,8 @@ const deleteComment = asyncHandler(async (req, res) => {
     .json(new APIResponse(200, "Comment deleted successfully!"));
 });
 
-// there is some issue with thie.
 const getCommentById = asyncHandler(async (req, res) => {
   const { commentId } = req.params;
-  const { _id: owner, username, email, avatar, coverImage } = req.user;
 
   if (!commentId) {
     throw new APIError(400, "CommentId is missing!");
@@ -120,17 +118,35 @@ const getCommentById = asyncHandler(async (req, res) => {
       },
     },
     {
+      $lookup: {
+        from: "users",
+        localField: "owner",
+        foreignField: "_id",
+        as: "owner",
+        pipeline: [
+          {
+            $project: {
+              _id: 0,
+              username: 1,
+              email: 1,
+              avatar: 1,
+              coverImage: 1,
+            },
+          },
+        ],
+      },
+    },
+    {
       $addFields: {
         video: { $first: "$video" },
+        owner: { $first: "$owner" },
       },
     },
   ]);
 
-  console.log({ data: commentData[0] });
-  const commentDataWithAppendedUserData = {
-    ...commentData[0],
-    owner: { username, email, avatar, coverImage },
-  };
+  if (!commentData[0]) {
+    throw new APIError(404, "Comment not found!");
+  }
 
   return res
     .status(200)
@@ -138,7 +154,7 @@ const getCommentById = asyncHandler(async (req, res) => {
       new APIResponse(
         200,
         "Comment data fetched successfully!",
-        commentDataWithAppendedUserData
+        commentData[0]
       )
     );
 });

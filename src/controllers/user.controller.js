@@ -225,8 +225,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
     return res
       .status(200)
-      .cookie("accessToken", newAccessToken)
-      .cookie("refreshToken", newRefreshToken)
+      .cookie("accessToken", newAccessToken, COOKIE_OPTIONS)
+      .cookie("refreshToken", newRefreshToken, COOKIE_OPTIONS)
       .json(
         new APIResponse(200, "Access token refreshed", {
           accessToken: newAccessToken,
@@ -360,8 +360,10 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     throw new APIError(500, "Error occured while uploading cover image");
   }
 
-  const oldCoverImagePublicId = getPublicIdFromUrl(user?.coverImage);
-  await removeFromCloudinary(oldCoverImagePublicId);
+  // cover image is optional, so there may be no old one to remove
+  if (user?.coverImage) {
+    await removeFromCloudinary(getPublicIdFromUrl(user.coverImage));
+  }
 
   const updatedUser = await User.findByIdAndUpdate(
     req?.user?._id,
@@ -419,7 +421,7 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
         },
         isSubscribed: {
           $cond: {
-            if: { $in: [req?.user?._id, "$subscribers"] },
+            if: { $in: [req?.user?._id, "$subscribers.subscriber"] },
             then: true,
             else: false,
           },
