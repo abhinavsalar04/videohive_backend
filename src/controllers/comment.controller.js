@@ -2,8 +2,18 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { APIError } from "../utils/APIError.js";
 import { Comment } from "../models/comment.model.js";
-import { videosVisibleTo } from "../models/video.model.js";
+import { Video, videosVisibleTo } from "../models/video.model.js";
 import mongoose from "mongoose";
+
+const ensureVideoIsVisible = async (videoId, userId) => {
+  const isVisible = await Video.exists({
+    _id: videoId,
+    ...videosVisibleTo(userId),
+  });
+  if (!isVisible) {
+    throw new APIError(404, "Video not found!");
+  }
+};
 
 const addComment = asyncHandler(async (req, res) => {
   const { content } = req.body;
@@ -13,6 +23,8 @@ const addComment = asyncHandler(async (req, res) => {
   if (!content || !videoId) {
     throw new APIError(400, "Content or videoId is missing!");
   }
+
+  await ensureVideoIsVisible(videoId, owner);
 
   const createdComment = await Comment.create({
     owner,
@@ -77,13 +89,17 @@ const deleteComment = asyncHandler(async (req, res) => {
     throw new APIError(400, "CommentId is missing!");
   }
 
-  const response = await Comment.findOneAndDelete({
-    _id: commentId,
-    owner: req.user._id,
-  });
-  if (!response) {
+  // the comment's author and the video's owner can both delete it
+  const comment = await Comment.findById(commentId);
+  const canDelete =
+    comment &&
+    (comment.owner.equals(req.user._id) ||
+      (await Video.exists({ _id: comment.video, owner: req.user._id })));
+  if (!canDelete) {
     throw new APIError(404, "Comment not found!");
   }
+
+  await comment.deleteOne();
 
   return res
     .status(200)
@@ -149,7 +165,8 @@ const getCommentById = asyncHandler(async (req, res) => {
     },
   ]);
 
-  if (!commentData[0]) {
+  // video is missing when it is deleted or hidden from this user
+  if (!commentData[0]?.video) {
     throw new APIError(404, "Comment not found!");
   }
 
@@ -167,6 +184,8 @@ const getCommentById = asyncHandler(async (req, res) => {
 const getVideoComments = asyncHandler(async (req, res) => {
   const { videoId } = req?.params;
   const { page = 1, limit = 10 } = req?.query;
+
+  await ensureVideoIsVisible(videoId, req.user._id);
 
   const documentsCount = await Comment.countDocuments({ video: videoId });
   const totalPages = Math.max(Math.ceil(documentsCount / limit), 1);

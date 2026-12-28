@@ -137,7 +137,7 @@ flowchart LR
 
 Base path: `/api/v1`. Every endpoint needs an access token (cookie or `Authorization: Bearer` header) except those marked **public**.
 
-Only the owner can update or delete a video, comment, playlist or tweet; anyone else gets a 404. Private and unpublished videos are visible only to their owner.
+Only the owner can update or delete a video, comment, playlist or tweet; anyone else gets a 404. A video's owner can also delete any comment on it. Private and unpublished videos are visible only to their owner, and nobody else can like them, comment on them, or read or like their comments.
 
 ### Users: `/users`
 
