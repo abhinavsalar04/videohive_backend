@@ -162,7 +162,7 @@ Only the owner can update or delete a video, comment, playlist or tweet; anyone 
 | POST | `/publish` | Upload and publish | multipart: `title`, `description`, `videoFile`, `thumbnail` |
 | GET | `/:videoId` | Video with like count and `isLiked` | |
 | PATCH | `/:videoId` | Update details | multipart: `title`, `description`, `thumbnail` (optional) |
-| DELETE | `/:videoId` | Delete | |
+| DELETE | `/:videoId` | Delete the video with its files, comments and likes | |
 | PATCH | `/toggle-publish/:videoId` | Toggle `isPublished` | |
 | PATCH | `/visibility/:videoId` | Set visibility | `visibility`: `PUBLIC` or `PRIVATE` |
 

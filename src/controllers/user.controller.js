@@ -2,17 +2,13 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { APIError } from "../utils/APIError.js";
 import { User } from "../models/user.model.js";
 import {
+  getPublicIdFromUrl,
   removeFromCloudinary,
   uploadOnCloudinary,
 } from "../utils/cloudinary.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { COOKIE_OPTIONS } from "../constants.js";
 import jwt from "jsonwebtoken";
-
-function getPublicIdFromUrl(url) {
-  if (!url) return "";
-  return url?.split("/")?.pop()?.toString()?.split(".")?.[0];
-}
 
 /**
  *

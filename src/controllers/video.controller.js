@@ -2,10 +2,15 @@ import { APIError } from "../utils/APIError.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { Video, videosVisibleTo } from "../models/video.model.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import {
+  getPublicIdFromUrl,
+  removeFromCloudinary,
+  uploadOnCloudinary,
+} from "../utils/cloudinary.js";
 import mongoose from "mongoose";
 import fs from "fs";
 import { Like } from "../models/like.model.js";
+import { Comment } from "../models/comment.model.js";
 
 const getAllVideos = asyncHandler(async (req, res) => {
   const { page = 1, limit = 10, search, sortBy, sortType } = req.query;
@@ -209,14 +214,25 @@ const deleteVideo = asyncHandler(async (req, res) => {
     throw new APIError(400, "Video Id is required!");
   }
 
-  const video = await Video.findOneAndDelete({
-    _id: videoId,
-    owner: req.user._id,
-  });
+  const video = await Video.findOne({ _id: videoId, owner: req.user._id });
 
   if (!video) {
     throw new APIError(404, "Video not found!");
   }
+
+  // the video goes last, so if any step fails the owner can retry the delete
+  await removeFromCloudinary(getPublicIdFromUrl(video.videoFile), "video");
+  // some older videos lost their thumbnail in a past update bug
+  if (video.thumbnail) {
+    await removeFromCloudinary(getPublicIdFromUrl(video.thumbnail));
+  }
+
+  const commentIds = await Comment.distinct("_id", { video: video._id });
+  await Like.deleteMany({
+    $or: [{ video: video._id }, { comment: { $in: commentIds } }],
+  });
+  await Comment.deleteMany({ video: video._id });
+  await video.deleteOne();
 
   return res
     .status(200)

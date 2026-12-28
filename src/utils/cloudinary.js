@@ -26,14 +26,22 @@ async function uploadOnCloudinary(localFilePath) {
   }
 }
 
-async function removeFromCloudinary(assetPublicId) {
+function getPublicIdFromUrl(url) {
+  if (!url) return "";
+  return url?.split("/")?.pop()?.toString()?.split(".")?.[0];
+}
+
+// cloudinary only finds videos when resourceType is "video"
+async function removeFromCloudinary(assetPublicId, resourceType = "image") {
   try {
     if (!assetPublicId) throw new Error("Could not find public_id");
-    const response = await cloudinary.uploader.destroy(assetPublicId);
+    const response = await cloudinary.uploader.destroy(assetPublicId, {
+      resource_type: resourceType,
+    });
     return response
   } catch (error) {
     throw new APIError(500, error?.message);
   }
 }
 
-export { uploadOnCloudinary, removeFromCloudinary };
+export { uploadOnCloudinary, removeFromCloudinary, getPublicIdFromUrl };
