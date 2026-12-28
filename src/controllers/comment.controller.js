@@ -2,6 +2,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { APIError } from "../utils/APIError.js";
 import { Comment } from "../models/comment.model.js";
+import { videosVisibleTo } from "../models/video.model.js";
 import mongoose from "mongoose";
 
 const addComment = asyncHandler(async (req, res) => {
@@ -40,8 +41,8 @@ const updateComment = asyncHandler(async (req, res) => {
     throw new APIError(400, "CommentId or content is missing!");
   }
 
-  const updatedComment = await Comment.findByIdAndUpdate(
-    commentId,
+  const updatedComment = await Comment.findOneAndUpdate(
+    { _id: commentId, owner },
     {
       content,
     },
@@ -49,7 +50,7 @@ const updateComment = asyncHandler(async (req, res) => {
   );
 
   if(!updatedComment){
-    throw new APIError(400, "Invalid comment data!")
+    throw new APIError(404, "Comment not found!");
   }
   
   const updatedCommentWithAppendedUserDetails = {
@@ -76,9 +77,12 @@ const deleteComment = asyncHandler(async (req, res) => {
     throw new APIError(400, "CommentId is missing!");
   }
 
-  const response = await Comment.findByIdAndDelete(commentId);
+  const response = await Comment.findOneAndDelete({
+    _id: commentId,
+    owner: req.user._id,
+  });
   if (!response) {
-    throw new APIError(400, "Comment data not found!");
+    throw new APIError(404, "Comment not found!");
   }
 
   return res
@@ -102,6 +106,7 @@ const getCommentById = asyncHandler(async (req, res) => {
         foreignField: "_id",
         as: "video",
         pipeline: [
+          { $match: videosVisibleTo(req.user._id) },
           {
             $project: {
               _id: 1,

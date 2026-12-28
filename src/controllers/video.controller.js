@@ -1,7 +1,7 @@
 import { APIError } from "../utils/APIError.js";
 import { APIResponse } from "../utils/APIResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { Video } from "../models/video.model.js";
+import { Video, videosVisibleTo } from "../models/video.model.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import mongoose from "mongoose";
 import fs from "fs";
@@ -18,6 +18,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
   const searchRegex = new RegExp(search, "i");
   const searchQuery = {
     owner: userId,
+    $and: [videosVisibleTo(req.user._id)],
   };
 
   if (search?.trim()) {
@@ -113,7 +114,10 @@ const getVideoById = asyncHandler(async (req, res) => {
     throw new APIError(400, "Video Id is required!");
   }
 
-  const video = await Video.findById(videoId).select("-owner");
+  const video = await Video.findOne({
+    _id: videoId,
+    ...videosVisibleTo(userId),
+  }).select("-owner");
   const videoWithCommentsAndLikes = await Video.aggregate([
     {
       $match: { _id: new mongoose.Types.ObjectId(videoId) }
@@ -142,7 +146,7 @@ const getVideoById = asyncHandler(async (req, res) => {
   };
 
   if (!video) {
-    throw new APIError(400, "Invalid videoId!");
+    throw new APIError(404, "Video not found!");
   }
 
   return res
